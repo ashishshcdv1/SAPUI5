@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn2:definitions
+    xmlns:bpmn2="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:ifl="http:///com.sap.ifl.model/Ifl.xsd"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    id="SF_CPI_SuccessFactors_Sync"
+    targetNamespace="http:///com.sap.ifl.model/Ifl.xsd">
+
+  <!-- ================================================================
+       SAP CPI Integration Flow: SuccessFactors ↔ File-Based Upsert Sync
+       ================================================================
+       Description : 1. Reads employee records from a CSV/XML file
+                     2. Fetches matching records from SuccessFactors via OData
+                     3. Compares field values between file and SF
+                     4. Upserts (INSERT or UPDATE) changed records back into
+                        SAP CPI data stores / target system via SF OData
+       Trigger     : Scheduler (configurable) or HTTP endpoint
+       Author      : SAP CPI Integration Team
+       Version     : 1.0.0
+  ================================================================ -->
+
+  <bpmn2:collaboration id="Collaboration_SF_Sync">
+    <bpmn2:participant
+        id="Participant_SF_Sync"
+        ifl:type="IntegrationProcess"
+        name="SF_CPI_SuccessFactors_Sync"/>
+  </bpmn2:collaboration>
+
+  <!-- ============================================================
+       INTEGRATION PROCESS
+  ============================================================ -->
+  <bpmn2:process id="Process_SF_Sync" name="SF_CPI_SuccessFactors_Sync">
+
+    <!-- START: Timer / Scheduler trigger -->
+    <bpmn2:startEvent id="StartEvent_Scheduler" name="Scheduler Trigger">
+      <bpmn2:extensionElements>
+        <ifl:property>
+          <Key>schedulerType</Key>
+          <Value>TIMER</Value>
+        </ifl:property>
+        <ifl:property>
+          <Key>schedulerCron</Key>
+          <Value>{{sf.scheduler.cron}}</Value>
+        </ifl:property>
+      </bpmn2:extensionElements>
+    </bpmn2:startEvent>
+
+    <!-- STEP 1: Read source file from SFTP / local channel -->
+    <bpmn2:serviceTask
+        id="Task_ReadFile"
+        name="Read Source File (CSV/XML)"
+        ifl:type="ChannelAdapter">
+      <bpmn2:extensionElements>
+        <ifl:property><Key>ComponentType</Key><Value>SFTP</Value></ifl:property>
+        <ifl:property><Key>adapterType</Key><Value>SFTP</Value></ifl:property>
+        <ifl:property><Key>direction</Key><Value>Sender</Value></ifl:property>
+        <ifl:property><Key>hostName</Key><Value>{{sftp.host}}</Value></ifl:property>
+        <ifl:property><Key>portNumber</Key><Value>{{sftp.port}}</Value></ifl:property>
+        <ifl:property><Key>userName</Key><Value>{{sftp.user}}</Value></ifl:property>
+        <ifl:property><Key>directory</Key><Value>{{sftp.inbound.directory}}</Value></ifl:property>
+        <ifl:property><Key>fileName</Key><Value>{{sftp.inbound.filename}}</Value></ifl:property>
+        <ifl:property><Key>fileType</Key><Value>{{sftp.file.type}}</Value></ifl:property>
+        <ifl:property><Key>postProcessing</Key><Value>MOVE</Value></ifl:property>
+        <ifl:property><Key>moveDirectory</Key><Value>{{sftp.archive.directory}}</Value></ifl:property>
+        <ifl:property><Key>pollInterval</Key><Value>60</Value></ifl:property>
+      </bpmn2:extensionElements>
+    </bpmn2:serviceTask>
+
+    <!-- STEP 2: Parse & validate incoming file (CSV → XML or XML validation) -->
+    <bpmn2:scriptTask
+        id="Task_ParseFile"
+        name="Parse and Validate File"
+        scriptFormat="groovy">
+      <bpmn2:extensionElements>
+        <ifl:property><Key>scriptFile</Key><Value>ParseAndValidateFile.groovy</Value></ifl:property>
+      </bpmn2:extensionElements>
+    </bpmn2:scriptTask>
+
+    <!-- STEP 3: Split records for per-record processing -->
+    <bpmn2:serviceTask
+        id="Task_Splitter"
+        name="General Splitter"
+        ifl:type="Splitter">
+      <bpmn2:extensionElements>
+        <ifl:property><Key>splitType</Key><Value>XPath</Value></ifl:property>
+        <ifl:property><Key>xpathExpression</Key><Value>//Employees/Employee</Value></ifl:property>
+        <ifl:property><Key>streaming</Key><Value>false</Value></ifl:property>
+      </bpmn2:extensionElements>
+    </bpmn2:serviceTask>
+
+    <!-- STEP 4: Fetch SuccessFactors employee record via OData -->
+    <bpmn2:serviceTask
+        id="Task_FetchSF"
+        name="Fetch Record from SuccessFactors OData"
+        ifl:type="ChannelAdapter">
+      <bpmn2:extensionElements>
+        <ifl:property><Key>ComponentType</Key><Value>SuccessFactors</Value></ifl:property>
+        <ifl:property><Key>adapterType</Key><Value>SuccessFactors</Value></ifl:property>
+        <ifl:property><Key>direction</Key><Value>Receiver</Value></ifl:property>
+        <ifl:property><Key>sfSystem</Key><Value>{{sf.system.id}}</Value></ifl:property>
+        <ifl:property><Key>sfCompanyId</Key><Value>{{sf.company.id}}</Value></ifl:property>
+        <ifl:property><Key>sfApiVersion</Key><Value>v2</Value></ifl:property>
+        <ifl:property><Key>sfEntity</Key><Value>{{sf.entity.name}}</Value></ifl:property>
+        <ifl:property><Key>operationType</Key><Value>QUERY</Value></ifl:property>
+        <ifl:property><Key>queryFields</Key><Value>{{sf.query.fields}}</Value></ifl:property>
+        <ifl:property><Key>filterExpression</Key><Value>userId eq '${header.SF_UserId}'</Value></ifl:property>
+        <ifl:property><Key>format</Key><Value>JSON</Value></ifl:property>
+      </bpmn2:extensionElements>
+    </bpmn2:serviceTask>
+
+    <!-- STEP 5: Compare file fields vs SuccessFactors fields -->
+    <bpmn2:scriptTask
+        id="Task_CompareFields"
+        name="Compare File vs SF Fields"
+        scriptFormat="groovy">
+      <bpmn2:extensionElements>
+        <ifl:property><Key>scriptFile</Key><Value>CompareFields.groovy</Value></ifl:property>
+      </bpmn2:extensionElements>
+    </bpmn2:scriptTask>
+
+    <!-- STEP 6: Gateway — any differences found? -->
+    <bpmn2:exclusiveGateway
+        id="Gateway_HasDiff"
+        name="Differences Found?">
+    </bpmn2:exclusiveGateway>
+
+    <!-- STEP 7a: Build UPSERT payload (Insert or Update) -->
+    <bpmn2:scriptTask
+        id="Task_BuildUpsertPayload"
+        name="Build Upsert Payload"
+        scriptFormat="groovy">
+      <bpmn2:extensionElements>
+        <ifl:property><Key>scriptFile</Key><Value>BuildUpsertPayload.groovy</Value></ifl:property>
+      </bpmn2:extensionElements>
+    </bpmn2:scriptTask>
+
+    <!-- STEP 7b: Send UPSERT to SuccessFactors OData (UPSERT = POST with merge) -->
+    <bpmn2:serviceTask
+        id="Task_UpsertSF"
+        name="Upsert Record in SuccessFactors"
+        ifl:type="ChannelAdapter">
+      <bpmn2:extensionElements>
+        <ifl:property><Key>ComponentType</Key><Value>SuccessFactors</Value></ifl:property>
+        <ifl:property><Key>adapterType</Key><Value>SuccessFactors</Value></ifl:property>
+        <ifl:property><Key>direction</Key><Value>Receiver</Value></ifl:property>
+        <ifl:property><Key>sfSystem</Key><Value>{{sf.system.id}}</Value></ifl:property>
+        <ifl:property><Key>sfCompanyId</Key><Value>{{sf.company.id}}</Value></ifl:property>
+        <ifl:property><Key>sfApiVersion</Key><Value>v2</Value></ifl:property>
+        <ifl:property><Key>sfEntity</Key><Value>{{sf.entity.name}}</Value></ifl:property>
+        <ifl:property><Key>operationType</Key><Value>UPSERT</Value></ifl:property>
+        <ifl:property><Key>format</Key><Value>JSON</Value></ifl:property>
+      </bpmn2:extensionElements>
+    </bpmn2:serviceTask>
+
+    <!-- STEP 8: Write audit log entry -->
+    <bpmn2:scriptTask
+        id="Task_WriteAuditLog"
+        name="Write Audit Log"
+        scriptFormat="groovy">
+      <bpmn2:extensionElements>
+        <ifl:property><Key>scriptFile</Key><Value>WriteAuditLog.groovy</Value></ifl:property>
+      </bpmn2:extensionElements>
+    </bpmn2:scriptTask>
+
+    <!-- STEP 9: Aggregate results after split processing -->
+    <bpmn2:serviceTask
+        id="Task_Aggregator"
+        name="Aggregate Results"
+        ifl:type="Aggregator">
+      <bpmn2:extensionElements>
+        <ifl:property><Key>aggregationAlgorithm</Key><Value>Combine</Value></ifl:property>
+        <ifl:property><Key>completionCondition</Key><Value>allMessages</Value></ifl:property>
+        <ifl:property><Key>correlationExpression</Key><Value>${property.SF_BatchId}</Value></ifl:property>
+      </bpmn2:extensionElements>
+    </bpmn2:serviceTask>
+
+    <!-- STEP 10: Send summary notification -->
+    <bpmn2:scriptTask
+        id="Task_SendSummary"
+        name="Send Summary Notification"
+        scriptFormat="groovy">
+      <bpmn2:extensionElements>
+        <ifl:property><Key>scriptFile</Key><Value>SendSummaryNotification.groovy</Value></ifl:property>
+      </bpmn2:extensionElements>
+    </bpmn2:scriptTask>
+
+    <!-- ERROR: Exception Sub-Process -->
+    <bpmn2:subProcess
+        id="SubProcess_ErrorHandler"
+        name="Error Handler"
+        triggeredByEvent="true">
+      <bpmn2:startEvent id="StartEvent_Error" name="Error Start">
+        <bpmn2:errorEventDefinition id="ErrorDef_General"/>
+      </bpmn2:startEvent>
+      <bpmn2:scriptTask
+          id="Task_HandleError"
+          name="Handle and Log Error"
+          scriptFormat="groovy">
+        <bpmn2:extensionElements>
+          <ifl:property><Key>scriptFile</Key><Value>HandleError.groovy</Value></ifl:property>
+        </bpmn2:extensionElements>
+      </bpmn2:scriptTask>
+      <bpmn2:endEvent id="EndEvent_Error" name="Error End"/>
+      <bpmn2:sequenceFlow sourceRef="StartEvent_Error" targetRef="Task_HandleError"/>
+      <bpmn2:sequenceFlow sourceRef="Task_HandleError" targetRef="EndEvent_Error"/>
+    </bpmn2:subProcess>
+
+    <!-- END -->
+    <bpmn2:endEvent id="EndEvent_Success" name="Sync Complete"/>
+
+    <!-- ============================================================
+         SEQUENCE FLOWS
+    ============================================================ -->
+    <bpmn2:sequenceFlow id="sf01" sourceRef="StartEvent_Scheduler"  targetRef="Task_ReadFile"/>
+    <bpmn2:sequenceFlow id="sf02" sourceRef="Task_ReadFile"          targetRef="Task_ParseFile"/>
+    <bpmn2:sequenceFlow id="sf03" sourceRef="Task_ParseFile"         targetRef="Task_Splitter"/>
+    <bpmn2:sequenceFlow id="sf04" sourceRef="Task_Splitter"          targetRef="Task_FetchSF"/>
+    <bpmn2:sequenceFlow id="sf05" sourceRef="Task_FetchSF"           targetRef="Task_CompareFields"/>
+    <bpmn2:sequenceFlow id="sf06" sourceRef="Task_CompareFields"     targetRef="Gateway_HasDiff"/>
+
+    <!-- Differences found → upsert -->
+    <bpmn2:sequenceFlow id="sf07"
+        name="Yes - Changes Detected"
+        sourceRef="Gateway_HasDiff"
+        targetRef="Task_BuildUpsertPayload">
+      <bpmn2:conditionExpression>${property.SF_HasDifferences == 'true'}</bpmn2:conditionExpression>
+    </bpmn2:sequenceFlow>
+
+    <!-- No differences → skip upsert, go directly to audit log -->
+    <bpmn2:sequenceFlow id="sf08"
+        name="No - Records Identical"
+        sourceRef="Gateway_HasDiff"
+        targetRef="Task_WriteAuditLog">
+      <bpmn2:conditionExpression>${property.SF_HasDifferences == 'false'}</bpmn2:conditionExpression>
+    </bpmn2:sequenceFlow>
+
+    <bpmn2:sequenceFlow id="sf09" sourceRef="Task_BuildUpsertPayload" targetRef="Task_UpsertSF"/>
+    <bpmn2:sequenceFlow id="sf10" sourceRef="Task_UpsertSF"           targetRef="Task_WriteAuditLog"/>
+    <bpmn2:sequenceFlow id="sf11" sourceRef="Task_WriteAuditLog"      targetRef="Task_Aggregator"/>
+    <bpmn2:sequenceFlow id="sf12" sourceRef="Task_Aggregator"         targetRef="Task_SendSummary"/>
+    <bpmn2:sequenceFlow id="sf13" sourceRef="Task_SendSummary"        targetRef="EndEvent_Success"/>
+
+  </bpmn2:process>
+
+</bpmn2:definitions>

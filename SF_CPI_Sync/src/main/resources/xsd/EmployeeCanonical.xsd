@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  EmployeeCanonical.xsd
+
+  XML Schema Definition for the canonical Employee document exchanged
+  between steps inside the SF-CPI Sync iFlow.
+
+  Validated by ParseAndValidateFile.groovy before records are split
+  and sent to SuccessFactors.
+-->
+<xs:schema
+    xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    elementFormDefault="qualified">
+
+  <!-- ── Root element ─────────────────────────────────────────────────── -->
+  <xs:element name="Employees">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="Employee" type="EmployeeType"
+                    minOccurs="0" maxOccurs="unbounded"/>
+      </xs:sequence>
+      <xs:attribute name="batchId"      type="xs:string" use="required"/>
+      <xs:attribute name="totalRecords" type="xs:nonNegativeInteger"/>
+      <xs:attribute name="source"       type="SourceType" use="required"/>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- ── Employee record ──────────────────────────────────────────────── -->
+  <xs:complexType name="EmployeeType">
+    <xs:all>
+      <!-- Key field – mandatory -->
+      <xs:element name="userId"           type="NonEmptyString"/>
+
+      <!-- Required personal data -->
+      <xs:element name="firstName"        type="NonEmptyString"/>
+      <xs:element name="lastName"         type="NonEmptyString"/>
+      <xs:element name="email"            type="EmailType"/>
+
+      <!-- Optional fields -->
+      <xs:element name="department"       type="xs:string"  minOccurs="0"/>
+      <xs:element name="jobTitle"         type="xs:string"  minOccurs="0"/>
+      <xs:element name="hireDate"         type="FlexibleDate" minOccurs="0"/>
+      <xs:element name="location"         type="xs:string"  minOccurs="0"/>
+      <xs:element name="managerId"        type="xs:string"  minOccurs="0"/>
+      <xs:element name="costCenter"       type="xs:string"  minOccurs="0"/>
+      <xs:element name="employmentStatus" type="xs:string"  minOccurs="0"/>
+    </xs:all>
+  </xs:complexType>
+
+  <!-- ── Source enumeration ───────────────────────────────────────────── -->
+  <xs:simpleType name="SourceType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="FILE"/>
+      <xs:enumeration value="SUCCESSFACTORS"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- ── Non-empty string ─────────────────────────────────────────────── -->
+  <xs:simpleType name="NonEmptyString">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- ── Email format ─────────────────────────────────────────────────── -->
+  <xs:simpleType name="EmailType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[^@\s]+@[^@\s]+\.[^@\s]+"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- ── Flexible date: yyyy-MM-dd, dd/MM/yyyy, or OData /Date(ms)/ ──── -->
+  <xs:simpleType name="FlexibleDate">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\d{4}-\d{2}-\d{2}|/Date\(\d+\)/|\d{2}/\d{2}/\d{4}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+</xs:schema>

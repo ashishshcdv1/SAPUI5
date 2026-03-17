@@ -1,0 +1,11 @@
+userId,firstName,lastName,email,department,jobTitle,hireDate,location,managerId,costCenter,employmentStatus
+EMP001,John,Doe,john.doe@example.com,Engineering,Senior Developer,2020-03-15,New York,MGR001,CC-ENG-001,Active
+EMP002,Jane,Smith,jane.smith@example.com,Human Resources,HR Business Partner,2019-07-01,London,MGR002,CC-HR-001,Active
+EMP003,Carlos,Rivera,carlos.rivera@example.com,Finance,Financial Analyst,2021-11-22,Madrid,MGR003,CC-FIN-001,Active
+EMP004,Priya,Sharma,priya.sharma@example.com,Engineering,DevOps Engineer,2022-01-10,Bangalore,MGR001,CC-ENG-002,Active
+EMP005,Michael,Chen,michael.chen@example.com,Sales,Account Executive,2018-05-30,Singapore,MGR004,CC-SALES-001,Active
+EMP006,Aisha,Nkosi,aisha.nkosi@example.com,Legal,Legal Counsel,2023-03-20,Johannesburg,MGR005,CC-LEGAL-001,Active
+EMP007,Lars,Petersen,lars.petersen@example.com,IT,Systems Administrator,2017-09-14,Copenhagen,MGR002,CC-IT-001,Active
+EMP008,Sofia,Martinez,sofia.martinez@example.com,Marketing,Marketing Manager,2020-08-05,Mexico City,MGR006,CC-MKT-001,Active
+EMP009,Yuki,Tanaka,yuki.tanaka@example.com,R&D,Research Scientist,2022-06-18,Tokyo,MGR007,CC-RD-001,Active
+EMP010,Robert,Johnson,robert.johnson@example.com,Operations,Operations Director,2015-02-28,Chicago,MGR008,CC-OPS-001,Active

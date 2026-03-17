@@ -1,0 +1,6 @@
+Bundle-Name: SF_CPI_SuccessFactors_Sync
+Bundle-SymbolicName: SF_CPI_SuccessFactors_Sync
+Bundle-Version: 1.0.0
+Bundle-Vendor: SAP CPI Integration Team
+Manifest-Version: 1.0
+Created-By: SAP Cloud Platform Integration

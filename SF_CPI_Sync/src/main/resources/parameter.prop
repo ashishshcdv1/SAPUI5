@@ -1,0 +1,68 @@
+# ============================================================
+# SF_CPI_SuccessFactors_Sync – Externalized Parameters
+# ============================================================
+# All sensitive values (passwords, tokens) must be stored in
+# SAP CPI Secure Parameter Store and referenced via
+# {{secretalias:parameter-name}} notation — never hard-code them.
+#
+# Update this file before deploying the iFlow to each tenant
+# (DEV / QA / PROD).
+# ============================================================
+
+# ── Scheduler ────────────────────────────────────────────────
+# Cron expression (UTC). Default: every day at 02:00 AM.
+sf.scheduler.cron=0 0 2 * * ?
+
+# ── SuccessFactors Connection ─────────────────────────────────
+# System alias configured in SAP CPI Operations → Manage Security
+# → Manage Security Material → Connectivity Tests
+sf.system.id=SF_PROD
+
+# SuccessFactors company ID (case-sensitive)
+sf.company.id=ACME_CORP
+
+# OData entity to read/write (e.g. PerPerson, EmpJob, EmpEmployment)
+sf.entity.name=PerPerson
+
+# Comma-separated list of fields to retrieve from SF OData
+# Keep this list minimal for performance
+sf.query.fields=userId,firstName,lastName,email,department,jobTitle,hireDate,location,managerId,costCenter,status
+
+# SF API base URL (no trailing slash)
+sf.base.url=https://api4.successfactors.com
+
+# ── SFTP – Inbound file source ────────────────────────────────
+sftp.host=sftp.example.com
+sftp.port=22
+sftp.user=sftpuser
+
+# SFTP credential alias (stored in Secure Parameter Store)
+# sftp.credential.alias=SFTP_INBOUND_CRED
+
+# Directory on SFTP server where files land
+sftp.inbound.directory=/inbound/sf_sync
+
+# Glob pattern for files to pick up (e.g. employees*.csv)
+sftp.inbound.filename=employees*.csv
+
+# File type: CSV or XML
+sftp.file.type=CSV
+
+# ── SFTP – Archive directory (after successful processing) ────
+sftp.archive.directory=/archive/sf_sync
+
+# ── SFTP – Error directory (after failed processing) ──────────
+sftp.error.directory=/error/sf_sync
+
+# ── Notification email ────────────────────────────────────────
+# Requires a Mail adapter channel configured in the iFlow
+# recipient(s) — comma-separated
+notification.email.to=integration-team@example.com
+
+# ── Batch processing limits ───────────────────────────────────
+# Maximum number of records processed per run (0 = unlimited)
+batch.max.records=5000
+
+# Delay in milliseconds between individual SF OData calls
+# (rate-limiting / throttle protection)
+batch.record.delay.ms=100

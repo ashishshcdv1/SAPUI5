@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  employees_sample.xml
+
+  Sample XML input file for the SF-CPI Sync iFlow.
+  This is the XML alternative to the CSV format.
+  The ParseAndValidateFile.groovy script accepts either format.
+-->
+<Employees>
+  <Employee>
+    <userId>EMP001</userId>
+    <firstName>John</firstName>
+    <lastName>Doe</lastName>
+    <email>john.doe@example.com</email>
+    <department>Engineering</department>
+    <jobTitle>Senior Developer</jobTitle>
+    <hireDate>2020-03-15</hireDate>
+    <location>New York</location>
+    <managerId>MGR001</managerId>
+    <costCenter>CC-ENG-001</costCenter>
+    <employmentStatus>Active</employmentStatus>
+  </Employee>
+  <Employee>
+    <userId>EMP002</userId>
+    <firstName>Jane</firstName>
+    <lastName>Smith</lastName>
+    <email>jane.smith@example.com</email>
+    <department>Human Resources</department>
+    <jobTitle>HR Business Partner</jobTitle>
+    <hireDate>2019-07-01</hireDate>
+    <location>London</location>
+    <managerId>MGR002</managerId>
+    <costCenter>CC-HR-001</costCenter>
+    <employmentStatus>Active</employmentStatus>
+  </Employee>
+  <Employee>
+    <userId>EMP003</userId>
+    <firstName>Carlos</firstName>
+    <lastName>Rivera</lastName>
+    <email>carlos.rivera@example.com</email>
+    <department>Finance</department>
+    <jobTitle>Financial Analyst</jobTitle>
+    <hireDate>2021-11-22</hireDate>
+    <location>Madrid</location>
+    <managerId>MGR003</managerId>
+    <costCenter>CC-FIN-001</costCenter>
+    <employmentStatus>Active</employmentStatus>
+  </Employee>
+</Employees>
